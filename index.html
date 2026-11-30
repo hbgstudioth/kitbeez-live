@@ -1662,7 +1662,7 @@ main.enter{animation:softIn .28s ease-out both}
 @media(max-width:860px){.pmgrid{grid-template-columns:1fr}.tmrow{grid-template-columns:40px 1fr auto;gap:10px;padding:10px}.tmrow .ord{display:none}.tmrow .tmst{grid-column:2;grid-row:2;justify-self:start}.tmrow .tmops{grid-column:3;grid-row:1/3}.tmops .ab{display:none}.tmq{max-width:none}}
 
 /* ===== รอบเปิดจอง (ดีไซน์ใหม่) ===== */
-.wlim{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:14px;background:#fffaf0}.wlim .pmi{background:#fef3c7;color:#b45309}
+.wlim{cursor:pointer;display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:14px;background:#fffaf0}.wlim .pmi{background:#fef3c7;color:#b45309}
 .wlim.on{background:linear-gradient(135deg,#fff 50%,#f1fbf5);border-color:#bfe8cf}.wlim.on .pmi{background:#dcfce7;color:#15803d}.wlim>div{flex:1}.wlim b{display:block;font-size:14px;color:var(--navy)}.wlim small{font-size:12.5px;color:var(--muted)}
 .wgrid{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;margin-top:4px;align-items:start}
 .wlist{display:grid;gap:8px}
@@ -3806,7 +3806,7 @@ const DEC=(st,note)=>({status:st,decidedAt:Date.now(),decidedBy:myName(),...(not
 const moveTxt=v=>v?.status==='movereq'&&v.moveTo?` → ห้อง ${v.moveTo.room}`:v?.status==='timereq'&&v.moveTo?` → ${fmtD(v.moveTo.date)} ${C().slots[v.moveTo.slot]} ห้อง ${v.moveTo.room}`:'';
 function timeForm(k){
   const v=S.d.slots[k],p=parseSid(k);let td=null,ts=null,tr=null;
-  const dates=[...Array(28)].map((_,i)=>add(TODAY,i)).filter(d=>isOpen(d)&&C().slots.some((_,s)=>!isPast(d,s)));
+  const dates=[...Array(28)].map((_,i)=>add(TODAY,i)).filter(d=>isOpen(d)&&C().slots.some((_,s)=>!isPast(d,s))&&(d===p.d||canBookDate(d)));
   const busyMe=(d,s)=>ROOMS().some(r=>{const x=slotOf(d,r,s);return x&&x.who===S.meId&&sid(d,r,s)!==k});
   const draw=()=>`<div class="sec"><b>${ic('calendar',14)}1. เลือกวันใหม่</b><div class="dpick">${dates.map(d=>`<button data-d="d:${d}" class="${td===d?'on':''}"><small>${DOW_S[dow(d)]}</small><b>${dnum(d)}</b><small>${MON_S[D(d).getUTCMonth()]}</small></button>`).join('')}</div></div>
    ${td?`<div class="sec"><b>${ic('clock',14)}2. เลือกเวลาใหม่</b><div class="tpick">${C().slots.map((t,s)=>{const fr=freeRooms(td,s).length,past=isPast(td,s),me=busyMe(td,s),same=td===p.d&&s===p.s,dis=past||me||!fr||same;return`<button data-d="s:${s}" class="${ts===s?'on':''}" ${dis?'disabled':''} style="animation-delay:${s*30}ms"><b>${t}</b><small>${same?'เวลาเดิม':past?'เลยเวลาแล้ว':me?'คุณมีคิวแล้ว':fr?`ว่าง ${fr} ห้อง`:'เต็ม'}</small></button>`}).join('')}</div></div>`:''}
@@ -4013,7 +4013,7 @@ function windowsCard(){
      <div class="wci"><b>${esc(w.label||'รอบเปิดจอง')}</b><small>${n} วัน${live?` · ผ่านไปแล้ว ${prog(w)}%`:TODAY<w.from?` · เริ่มอีก ${nDays(TODAY,w.from)-1} วัน`:''}</small>${live?`<i class="wbar"><i style="width:${prog(w)}%"></i></i>`:''}</div>
      <span class="wst"><i></i>${st}</span><button class="btn icon ghost" data-act="delWin" data-id="${w.id}" title="ลบรอบนี้">${ic('trash',16)}</button></div>`};
   return`<div class="card wncard"><div class="rmhd"><h3 style="margin:0">${icb('calendar','ok')}รอบเปิดให้ลงคิว</h3><span class="muted">กำหนดช่วงวันที่ Live Streamer ลงคิวได้ เพื่อเปิดลงคิวเป็นรอบ ๆ</span></div>
-   <div class="wlim ${c.bookLimit?'on':''}"><span class="pmi">${ic(c.bookLimit?'lock':'calendar',18)}</span><div><b>จำกัดวันที่ Live Streamer ลงคิวได้</b><small>${c.bookLimit?'เปิดอยู่ · ลงคิวได้เฉพาะวันในรอบด้านล่าง':'ปิดอยู่ · จองได้ทุกวันที่มีไลฟ์ (รอบด้านล่างจะยังไม่มีผล)'}</small></div><span class="sw"><input type="checkbox" data-booklimit="1" ${c.bookLimit?'checked':''}><span></span></span></div>
+   <label class="wlim ${c.bookLimit?'on':''}"><span class="pmi">${ic(c.bookLimit?'lock':'calendar',18)}</span><div><b>จำกัดวันที่ Live Streamer ลงคิวได้</b><small>${c.bookLimit?'เปิดอยู่ · ลงคิวได้เฉพาะวันในรอบด้านล่าง':'ปิดอยู่ · จองได้ทุกวันที่มีไลฟ์ (รอบด้านล่างจะยังไม่มีผล)'}</small></div><span class="sw"><input type="checkbox" data-booklimit="1" ${c.bookLimit?'checked':''}><span></span></span></label>
    <div class="wgrid">
     <div class="wcol"><div class="rmsh"><div><b>รอบที่เปิด / กำลังจะมาถึง</b><small>${cur.length} รอบ</small></div></div>
      <div class="wlist">${cur.map(wc).join('')||`<div class="wempty">${ic('calendar',22)}<b>ยังไม่มีรอบที่เปิดอยู่</b><small>เพิ่มรอบใหม่จากแผงด้านขวา</small></div>`}</div>
@@ -4496,7 +4496,7 @@ const acts={
   roomClose:b=>roomCloseDlg(+b.dataset.d,+b.dataset.r),
   addWin:()=>{let f=$('#wFrom').value,t=$('#wTo').value;if(!f||!t)return toast('เลือกวันที่ให้ครบ',1);if(t<f)[f,t]=[t,f];const l=$('#wLabel').value.trim()||winLabel(f,t);
     const ov=(C().bookWindows||[]).find(w=>!(t<w.from||f>w.to));if(ov&&!confirm(`ช่วงนี้ทับกับ “${ov.label||'รอบเปิดจอง'}” (${fmtRange(ov.from,ov.to)}) · เพิ่มต่อไหม?`))return;
-    saveWindows([...(C().bookWindows||[]),{id:'w'+Date.now().toString(36),from:f,to:t,label:l}],`เพิ่มรอบเปิดจอง ${l?l+' ':''}${fmtRange(f,t)}`).then(()=>toast('เพิ่มรอบเปิดจองแล้ว'))},
+    saveWindows([...(C().bookWindows||[]),{id:'w'+Date.now().toString(36),from:f,to:t,label:l}],`เพิ่มรอบเปิดจอง ${l?l+' ':''}${fmtRange(f,t)}`).then(()=>toast(C().bookLimit?'เพิ่มรอบเปิดจองแล้ว':'เพิ่มรอบแล้ว · อย่าลืมเปิดปุ่ม “จำกัดวันที่ Live Streamer ลงคิวได้” ไม่งั้นรอบยังไม่มีผล',!C().bookLimit))},
   fillWin:b=>{$('#wFrom').value=b.dataset.f;$('#wTo').value=b.dataset.t;wSum();$('#wLabel').focus()},
   quickWin:b=>saveWindows([...(C().bookWindows||[]),{id:'w'+Date.now().toString(36),from:b.dataset.f,to:b.dataset.t,label:b.dataset.l}],`เพิ่มรอบเปิดจอง ${b.dataset.l}`).then(()=>toast('เพิ่มรอบเปิดจองแล้ว')),
   delWin:b=>{const id=b.dataset.id,w=(C().bookWindows||[]).find(x=>x.id===id);if(!w)return;
