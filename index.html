@@ -2933,7 +2933,8 @@ const PERM_INFO = [
   ['requestTime','clock','ส่งคำขอเปลี่ยนเวลาได้','เลือกวัน เวลา และห้องใหม่ที่ว่าง แล้วรอแบรนด์อนุมัติ'],
   
   ['reportHours','hour','แจ้งชั่วโมงไลฟ์จริงได้','กรณีไลฟ์ไม่ครบ Slot · ใส่จำนวนชั่วโมงจริงและเหตุผล (แบรนด์แก้ไขได้)'],
-  ['seeOthers','eye','เห็นชื่อคนอื่นในตาราง','ปิด = เห็นแค่ “ไม่ว่าง”'],
+  ['seeOthers','eye','เห็นชื่อคนอื่นในหน้าตาราง','ปิด = เห็นแค่ “ไม่ว่าง”'],
+  ['seeOthersBook','eye','เห็นชื่อคนอื่นในหน้าลงคิว','ปิด = เห็นเฉพาะชื่อตัวเอง · คิวคนอื่นขึ้น “ไม่ว่าง”'],
   ['seePay','clock','ดูสรุปชั่วโมงของตัวเอง','ในหน้า “สรุปชั่วโมง” (เห็นเฉพาะของตัวเอง)'],
 ];
 const STATUS = { ok:'ยืนยันแล้ว', pending:'รอยืนยัน', cancelreq:'ขอยกเลิก', movereq:'ขอย้ายห้อง', timereq:'ขอเปลี่ยนเวลา' };
@@ -2983,7 +2984,7 @@ const slotIcon=s=>{const h=+(C().slots[s]||'0').slice(0,2);return h<9?'sunrise':
 /* ---------------- state ---------------- */
 const S={store:null,d:null,user:null,role:null,meId:null,denied:false,view:'home',date:TODAY,sel:new Set(),
   payMode:'week',payStart:monday(TODAY),payMonth:TODAY.slice(0,7),mineOnly:false,mineFilter:'up',lastView:null,booting:true,calMode:'room',focus:null,calMonth:TODAY.slice(0,7),reqTab:'pending',trackF:'all',loginType:'streamer',loginPick:null};
-const C=()=>{const m=S.d?.config?.main||{};return{...DEFAULT_CONFIG,...m,perms:{...DEFAULT_CONFIG.perms,...(m.perms||{})},closed:m.closed||DEFAULT_CONFIG.closed,openDays:m.openDays||DEFAULT_CONFIG.openDays}};
+const C=()=>{const m=S.d?.config?.main||{};return{...DEFAULT_CONFIG,...m,perms:(P=>({...P,seeOthersBook:P.seeOthersBook??P.seeOthers}))({...DEFAULT_CONFIG.perms,...(m.perms||{})}),closed:m.closed||DEFAULT_CONFIG.closed,openDays:m.openDays||DEFAULT_CONFIG.openDays}};
 const isBrand=()=>S.role==='brand';
 const can=p=>isBrand()||!!C().perms[p];
 const SH_REASONS=[['ระบบ / แอปมีปัญหา','alert'],['เน็ตหลุด / ไฟดับ','zap'],['ป่วย / ไม่สบาย','alert'],['สินค้าหมด','tag'],['เริ่มช้า','clock'],['เลิกก่อนเวลา','arrow'],['แบรนด์สั่งหยุด','user']];
@@ -3371,7 +3372,7 @@ function seat(d,r,s,i){
   const v=S.d.slots[k],past=isPast(d,s);
   if(!v&&!isBrand()&&!past&&!canBookDate(d))return`<button class="seat lockd" disabled ${st}">${ic('lock',12)}ยังไม่เปิดจอง</button>`;
   if(!v){const sel=S.sel.has(k);return`<button class="seat free ${sel?'sel':''} ${past?'past':''}" data-act="seat" data-k="${k}" ${past&&!isBrand()?'disabled':''} ${st}">${sel?ic('check',15)+'<span class="sl">เลือกแล้ว</span>':past?'—':'<span class="rec"></span>ว่าง'}</button>`}
-  const mine=v.who===S.meId,show=mine||isBrand()||C().perms.seeOthers,c=colOf(v.who);
+  const mine=v.who===S.meId,show=mine||isBrand()||C().perms.seeOthersBook,c=colOf(v.who);
   const cls=['seat',v.status!=='ok'?v.status:'',mine?'mine':'',show?'':'hid',past?'past':'',isTrial(v)&&show?'trial':'','occ',onAirNow(d,s)?'air':''].join(' ');
   return`<button class="${cls}" data-act="seat" data-k="${k}" ${st};${show?`background-color:${c.bg};color:${c.fg}`:''}" title="${show?esc(whoName(v))+(v.note?' · '+esc(v.note):'')+' · ':''}${STATUS[v.status]}">${v.status!=='ok'?`<span class="st">${ic(SIC[v.status],11)}</span>`:''}${isTrial(v)&&show?'<small class="tg">ทดลองไลฟ์</small>':''}${isShort(v)&&show?`<i class="hb" title="ไลฟ์จริง ${fmtHM(hrsOf(v))}${v.actReason?' · '+esc(v.actReason):''}">${fmtHMc(hrsOf(v))}</i>`:''}${show?`<span class="av" style="background:${c.fg};color:${c.bg}">${esc([...(isTrial(v)?(v.guest||'?'):M(v.who).name)].find(ch=>!/[เแโใไ\s(]/.test(ch))||'?')}</span>`:`<span class="av lk">${ic('lock',12)}</span>`}<span class="n">${show?esc(isTrial(v)?(v.guest||'ไม่ระบุชื่อ'):M(v.who).name):'ไม่ว่าง'}</span>${show?'':'<small class="hs">มีคนลงคิวแล้ว</small>'}${onAirNow(d,s)?'<small class="oa">● กำลังไลฟ์</small>':mine?'<small class="me">คิวของฉัน</small>':''}${isTrial(v)&&show&&v.note?`<small class="nt">${esc(v.note)}</small>`:''}</button>`;
 }
@@ -3717,7 +3718,7 @@ function vSet(){
   const emailOf=id=>Object.entries(S.d.access).find(([,a])=>a.memberId===id)?.[0]||'';
   const ms=membersList(true).sort((a,b)=>(b.active!==false)-(a.active!==false)||memberOrder(a,b));
   return pageHd('settings','ตั้งค่าระบบ','แบรนด์ทำได้ทุกอย่าง · กำหนดได้ว่า Live Streamer ทำอะไรได้บ้าง',`<button class="btn setlogb" data-act="setLog">${ic('history',16)}ประวัติการแก้ไขตั้งค่า</button>`)+setNav()+(()=>{switch(S.setTab||'room'){
-  case 'perm':{const G=[['การลงคิว','ticket',['book','autoConfirm']],['คำขอที่ส่งถึงแบรนด์','inbox',['requestCancel','requestMove','requestTime','reportHours']],['การมองเห็นข้อมูล','eye',['seeOthers','seePay']]],PI=Object.fromEntries(PERM_INFO.map(x=>[x[0],x])),on=PERM_INFO.filter(x=>p[x[0]]).length;
+  case 'perm':{const G=[['การลงคิว','ticket',['book','autoConfirm']],['คำขอที่ส่งถึงแบรนด์','inbox',['requestCancel','requestMove','requestTime','reportHours']],['การมองเห็นข้อมูล','eye',['seeOthers','seeOthersBook','seePay']]],PI=Object.fromEntries(PERM_INFO.map(x=>[x[0],x])),on=PERM_INFO.filter(x=>p[x[0]]).length;
    return`<div class="setsec"><div class="card pmcard"><div class="pmhd"><h3 style="margin:0">${icb('shield')}สิทธิ์ของ Live Streamer</h3><span class="pmsum"><b>${on}</b>/${PERM_INFO.length} สิทธิ์เปิดอยู่</span></div><p class="muted pmsub">กำหนดว่า Live Streamer ทำอะไรได้บ้าง · มีผลกับทุกคนทันที · แบรนด์ทำได้ทุกอย่างเสมอ</p>
     ${G.map(([gt,gi,ks])=>`<div class="pmg"><div class="pmgt">${ic(gi,14)}${gt}</div><div class="pmgrid">${ks.filter(k=>PI[k]).map(k=>{const[,i,t,d]=PI[k];return`<label class="pmt ${p[k]?'on':''}"><span class="pmi">${ic(i,18)}</span><div><b>${t}</b><small>${d}</small></div><span class="sw"><input type="checkbox" data-perm="${k}" ${p[k]?'checked':''}><span></span></span></label>`}).join('')}
      ${gt==='คำขอที่ส่งถึงแบรนด์'?`<div class="pmt num"><span class="pmi warn">${ic('clock',18)}</span><div><b>ต้องขอยกเลิกล่วงหน้า</b><small>อย่างน้อยกี่ชั่วโมงก่อนเวลาไลฟ์ · 0 = ไม่จำกัด</small></div><div class="step sm"><button data-act="permStep" data-n="-1" ${(p.cancelBeforeH||0)<=0?'disabled':''}>−</button><b>${p.cancelBeforeH||0}<small>ชม.</small></b><button data-act="permStep" data-n="1">+</button></div></div>`:''}</div></div>`).join('')}
@@ -4474,7 +4475,7 @@ const acts={
       if(!S.sel.has(k)&&ROOMS().some(r=>slotOf(p.d,r,p.s)?.who===S.meId||S.sel.has(sid(p.d,r,p.s))))return toast('คุณมีคิว/เลือกเวลานี้ไว้แล้ว (อยู่ได้ทีละห้อง)',1);
       S.sel.has(k)?S.sel.delete(k):S.sel.add(k);return render()}
     if(v.who===S.meId)return ticketDlg(k);
-    toast(isTrial(v)?'รอบนี้แบรนด์จองไว้สำหรับทดลองไลฟ์':'รอบนี้ไม่ว่างแล้ว')},
+    toast(isTrial(v)&&C().perms.seeOthersBook?'รอบนี้แบรนด์จองไว้สำหรับทดลองไลฟ์':'รอบนี้ไม่ว่างแล้ว')},
   calMode:b=>{S.calMode=b.dataset.m;if(S.calMode==='month')S.calMonth=S.date.slice(0,7);render()},
   calNav:b=>{const[y,m]=S.calMonth.split('-').map(Number);S.calMonth=isoOf(new Date(Date.UTC(y,m-1+(+b.dataset.n),1))).slice(0,7);render()},
   calToday:()=>{S.calMonth=TODAY.slice(0,7);render()},
