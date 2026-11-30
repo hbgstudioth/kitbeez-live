@@ -3160,7 +3160,11 @@ async function makeFirebase(cfg){
     async batch(ops){for(let i=0;i<ops.length;i+=400){const b=F.writeBatch(db);ops.slice(i,i+400).forEach(([t,c,id,v])=>{const ref=F.doc(db,c,id);t==='set'?b.set(ref,v):t==='patch'?b.update(ref,v):b.delete(ref)});await b.commit()}},
     async wipeAll(){let n=0;for(const c of ['slots','requests','closures','notes','access','members','logs','config']){const sn=await F.getDocs(F.collection(db,c));const ids=sn.docs.map(d=>d.id);n+=ids.length;await this.batch(ids.map(id=>['del',c,id]))}return n},
     presence(p){F.setDoc(F.doc(db,'presence',p.email),p).catch(e=>console.warn('presence',e.code))},
-    async log(text,cat){try{await F.addDoc(F.collection(db,'logs'),{at:Date.now(),uid:S.user.uid,by:myName(),text,...(cat?{cat}:{})})}catch(e){console.warn(e)}},
+    async log(text,cat){const col=F.collection(db,'logs'),d={at:Date.now(),uid:S.user.uid,by:myName(),text};
+      try{await F.addDoc(col,cat?{...d,cat}:d)}
+      catch(e){if(cat){try{await F.addDoc(col,d);return}catch(e2){e=e2}}  // ถ้า rules ไม่รับฟิลด์ cat ให้บันทึกแบบไม่มี cat (หมวดจะถูกจัดจากข้อความแทน)
+        console.warn(e);toast('บันทึกประวัติการแก้ไขไม่สำเร็จ: '+(e.message||e),1)}},
+    async catLogs(cat){const sn=await F.getDocs(F.query(F.collection(db,'logs'),F.where('cat','==',cat),F.limit(1000)));const o={};sn.forEach(d=>o[d.id]=d.data());return o},
     async moreLogs(before){const sn=await F.getDocs(F.query(F.collection(db,'logs'),F.where('at','<',before),F.orderBy('at','desc'),F.limit(300)));const o={};sn.forEach(d=>o[d.id]=d.data());return o}
   };
 }
@@ -4523,7 +4527,9 @@ const acts={
   logCat:b=>{S.logCat=b.dataset.c;S.logLim=150;render()},
   logMore:()=>{S.logLim=(S.logLim||150)+150;render()},
   logOlder:async b=>{const L=allLogs();const min=L.length?Math.min(...L.map(l=>l.at)):Date.now();b.disabled=true;try{const o=await S.store.moreLogs(min);if(!Object.keys(o).length){S.logEnd=1;toast('ไม่มีประวัติเก่ากว่านี้แล้ว')}else{S.oldLogs={...(S.oldLogs||{}),...o};S.logLim=(S.logLim||150)+Object.keys(o).length;toast(`โหลดเพิ่ม ${Object.keys(o).length} รายการ`)}}catch(e){toast('โหลดไม่สำเร็จ: '+(e.message||e),1)}render()},
-  setLog:()=>{S.logCat='set';S.logLim=150;S.setTab='log';render();{const sc=document.querySelector('.setsec');if(sc){sc.classList.remove('tabin');void sc.offsetWidth;sc.classList.add('tabin')}}},
+  setLog:()=>{S.logCat='set';S.logLim=150;S.setTab='log';render();{const sc=document.querySelector('.setsec');if(sc){sc.classList.remove('tabin');void sc.offsetWidth;sc.classList.add('tabin')}}
+    // ดึงประวัติการตั้งค่าทั้งหมดโดยตรง ไม่ให้จมอยู่หลัง 300 รายการล่าสุด
+    if(S.store.catLogs&&!S._setLogsAt){S._setLogsAt=Date.now();S.store.catLogs('set').then(o=>{if(Object.keys(o).length){S.oldLogs={...(S.oldLogs||{}),...o};render()}}).catch(e=>{S._setLogsAt=0;console.warn(e)})}},
   setTab:b=>{if(S.setTab===b.dataset.t)return;S.setTab=b.dataset.t;render();{const sc=document.querySelector('.setsec');if(sc){sc.classList.remove('tabin');void sc.offsetWidth;sc.classList.add('tabin')}}const n=document.querySelector('.setnav');if(n&&n.getBoundingClientRect().top<0)n.scrollIntoView({block:'start'});document.querySelector('.setnav .on')?.scrollIntoView({inline:'center',block:'nearest'})},
 
   mvUp:b=>moveMember(b.dataset.id,-1),
@@ -4614,8 +4620,8 @@ document.addEventListener('submit',e=>{if(e.target.id==='loginForm'){e.preventDe
 document.addEventListener('input',e=>{if(e.target.id!=='lemail')return;S.lemail=e.target.value;const ok=okEmail(e.target.value),b=$('#lgo'),n=$('#lnote');
   if(b)b.disabled=!ok;if(n)n.textContent=ok?'':'กรอกอีเมลให้ถูกต้องก่อน แล้วกด “เข้าสู่ระบบ”';e.target.closest('.field')?.classList.toggle('bad',!!e.target.value&&!ok)});
 document.addEventListener('change',async e=>{const t=e.target;
-  if(t.dataset.perm!==undefined)return saveCfg({perms:{...C().perms,[t.dataset.perm]:t.checked}},`${t.checked?'เปิด':'ปิด'}สิทธิ์: ${PERM_INFO.find(x=>x[0]===t.dataset.perm)[2]}`);
-  if(t.dataset.permnum)return saveCfg({perms:{...C().perms,[t.dataset.permnum]:+t.value||0}},`ตั้งยกเลิกล่วงหน้า ${t.value} ชม.`);
+  if(t.dataset.perm!==undefined)return saveCfg({perms:{...C().perms,[t.dataset.perm]:t.checked}},`${t.checked?'เปิด':'ปิด'}สิทธิ์: ${PERM_INFO.find(x=>x[0]===t.dataset.perm)[2]} (${C().perms[t.dataset.perm]?'เปิด':'ปิด'} → ${t.checked?'เปิด':'ปิด'})`);
+  if(t.dataset.permnum)return saveCfg({perms:{...C().perms,[t.dataset.permnum]:+t.value||0}},`ตั้งยกเลิกล่วงหน้า: ${C().perms[t.dataset.permnum]||0} → ${+t.value||0} ชม.`);
   if(t.dataset.cfgnum){const v=+t.value;if(!(v>0))return render();if((t.dataset.cfgnum==='rooms'?Math.min(12,Math.round(v)):v)===C()[t.dataset.cfgnum])return;return saveCfg({[t.dataset.cfgnum]:t.dataset.cfgnum==='rooms'?Math.min(12,Math.round(v)):v},`${t.dataset.cfgnum==='rooms'?'ตั้งจำนวนห้องไลฟ์':'ตั้งชั่วโมงต่อรอบ'}: ${C()[t.dataset.cfgnum]} → ${t.dataset.cfgnum==='rooms'?Math.min(12,Math.round(v))+' ห้อง':v+' ชม.'}`)}
   if(t.dataset.memp!==undefined){const v=t.value||null;write([['patch','members',t.dataset.memp,{emp:v}]],`ตั้ง ${M(t.dataset.memp).name} เป็นพนักงาน ${v?EMP[v]:'ไม่ระบุ'}`);return}
   if(t.dataset.mname){const n=t.value.trim();if(n)n!==M(t.dataset.mname).name&&write([['patch','members',t.dataset.mname,{name:n}]],`เปลี่ยนชื่อ Live Streamer: ${M(t.dataset.mname).name} → ${n}`);return}
