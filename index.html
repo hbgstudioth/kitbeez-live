@@ -3038,6 +3038,8 @@ setInterval(updatePres,30000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')beat()});
 addEventListener('focus',()=>beat());
 const isOwnerMe=()=>!!S.user&&OWNER_EMAILS.map(e=>e.toLowerCase()).includes((S.user.email||'').toLowerCase());
+// หน้าตั้งค่าระบบ: เฉพาะเจ้าของระบบ (OWNER_EMAILS) · โหมดทดลองใช้ brand@demo.live แทนเจ้าของ
+const canSet=()=>isBrand()&&(isOwnerMe()||(!!S.store?.demo&&(S.user?.email||'').toLowerCase()==='brand@demo.live'));
 const TRIAL='__trial',TRIAL_COL={bg:'#fff1cc',fg:'#7a4b00'};
 const M=id=>id===TRIAL?{name:'ทดลองไลฟ์',c:-2}:(S.d.members[id]||{name:'(ลบแล้ว)',c:-1});
 const hexFg=h=>{const n=parseInt((h||'#ffffff').slice(1),16),r=n>>16,g=n>>8&255,b=n&255;return(0.299*r+0.587*g+0.114*b)>150?'#10233f':'#ffffff'};
@@ -3182,7 +3184,7 @@ function tabs(){
   if(S.meId)t.push({id:'mine',i:'queue',l:'คิวของฉัน',b:newAdds().length});
   if(S.meId&&!isBrand())t.push({id:'track',i:'inbox',l:'ติดตามคำขอ',b:Object.values(S.d.requests||{}).filter(q=>q.who===S.meId&&q.status==='pending').length});
   if(isBrand()||C().perms.seePay)t.push({id:'pay',i:'clock',l:'สรุปชั่วโมง'});
-  if(isBrand()){S.store.actWatch?.();t.push({id:'req',i:'inbox',l:'อนุมัติ',b:actQ().length+Object.keys(reqs()||{}).length+Object.values(S.d.requests||{}).filter(q=>q.status==='withdrawn'&&!q.ack).length});t.push({id:'set',i:'settings',l:'ตั้งค่า'})}
+  if(isBrand()){S.store.actWatch?.();t.push({id:'req',i:'inbox',l:'อนุมัติ',b:actQ().length+Object.keys(reqs()||{}).length+Object.values(S.d.requests||{}).filter(q=>q.status==='withdrawn'&&!q.ack).length});if(canSet())t.push({id:'set',i:'settings',l:'ตั้งค่า'})}
   return t;
 }
 function monthBadge(a,b,big){const A=D(a),B=D(b||a),y1=A.getUTCFullYear(),y2=B.getUTCFullYear(),m1=A.getUTCMonth(),m2=B.getUTCMonth();
@@ -3332,8 +3334,8 @@ function rdCal(w,L){const inL=new Set(L),ms=[];let m=w.from.slice(0,7);while(m<=
 function roundDlg(){const R=roundDays(),bk=S.view==='book'||S.view==='home',ro=S.view==='home';
   modal(`${ro?'<i class="hrdw" hidden></i>':''}<div class="mhead">${ro?`<span class="hrdic">${ic('calendar',22)}</span>`:icb('ticket','ok')}<div><h3>${ro?'รอบเปิดจอง':bk?'เลือกวันในรอบลงคิว':'เลือกสัปดาห์ในรอบลงคิว'}</h3><span class="muted">${ro?'จำนวนช่องว่างของแต่ละวันในรอบที่เปิดให้จอง':bk?'แตะวันที่ต้องการเพื่อไปหน้าลงคิววันนั้น':'แตะสัปดาห์ที่ต้องการเพื่อดูตาราง'}</span></div></div>
    ${R.map(([w,L])=>`<div class="rdgrp"><b>${ic('calendar',14)}${esc(w.label||'รอบเปิดจอง')} · ${fmtRange(w.from,w.to,false)}</b>${ro?rdCal(w,L):!bk?rdWeeks(L):`<div class="rdgrid">${L.map(x=>{const fr=freeCount(x);const tg=ro?'div':'button';return`<${tg} ${ro?'':`data-d="g:${x}"`} class="${!ro&&x===S.date?'on':''} ${fr?'':'full'} ${ro?'ro':''}"><small>${DOW_S[dow(x)]}</small><b>${dnum(x)}</b><em>${MON_S[D(x).getUTCMonth()]}</em><span>${fr?'ว่าง '+fr:'เต็ม'}</span></${tg}>`}).join('')}</div>`}</div>`).join('')||'<p class="muted">ยังไม่มีรอบเปิดจอง</p>'}
-   ${R.length?'':'<p class="muted" style="text-align:center;padding:14px 0">ยังไม่มีรอบเปิดจอง</p>'}<div class="mact">${isBrand()&&S.view==='home'?`<button class="btn" data-d="manage">${ic('settings',15)}จัดการรอบเปิดจอง</button>`:''}<button class="btn ghost" data-d="close">ปิด</button></div>`,
-  a=>{if(a==='manage'){closeM();S.setTab='round';S.view='set';render();window.scrollTo({top:0});return}if(a.startsWith('g:')){S.date=a.slice(2);S.sel.clear();if(S.view==='home'){S.view='book';S._keepRow=false};if(S.calMode==='month')S.calMode='room';closeM();render();window.scrollTo({top:0,behavior:'smooth'})}else closeM()})}
+   ${R.length?'':'<p class="muted" style="text-align:center;padding:14px 0">ยังไม่มีรอบเปิดจอง</p>'}<div class="mact">${canSet()&&S.view==='home'?`<button class="btn" data-d="manage">${ic('settings',15)}จัดการรอบเปิดจอง</button>`:''}<button class="btn ghost" data-d="close">ปิด</button></div>`,
+  a=>{if(a==='manage'){if(!canSet())return closeM();closeM();S.setTab='round';S.view='set';render();window.scrollTo({top:0});return}if(a.startsWith('g:')){S.date=a.slice(2);S.sel.clear();if(S.view==='home'){S.view='book';S._keepRow=false};if(S.calMode==='month')S.calMode='room';closeM();render();window.scrollTo({top:0,behavior:'smooth'})}else closeM()})}
 function goRoundBtn(d,cls=''){const x=firstBookDay();if(!x)return'';return`<button class="btn ${cls} gornd ${(cls.includes('calgr')?monday(x)===monday(d):x===d)?'here':''}" data-act="goRound" data-d="${x}" title="เลือกวันในรอบที่เปิดให้ลงคิว">${ic('ticket',16)}<span>${S.view==='book'?'เลือกวันที่ลงคิว':'เลือกสัปดาห์ในรอบลงคิว'}</span></button>`}
 function winBar(d){const c=C();if(!c.bookLimit)return'';const ws=(c.bookWindows||[]).filter(w=>w.to>=TODAY);
   const list=ws.map(w=>`<span class="wtag">${esc(w.label||'รอบเปิดจอง')} · ${fmtRange(w.from,w.to,false)}</span>`).join('');
@@ -3446,7 +3448,7 @@ function vHome(){const SL=C().slots,R=ROOMS(),ds=dayStats(TODAY),nx=homeNext(3);
    <button class="hc hround" style="--i:2" data-act="goRound" title="ดูรอบที่เปิดจอง"><span class="hrx">${ic('calendar',20)}</span><span class="hrt"><small>${w?(w.from<=TODAY?'รอบเปิดจอง · กำลังเปิดจองอยู่':'รอบเปิดจอง · เปิดจองแล้ว'):'รอบเปิดจอง'}</small><b>${w?fmtRange(w.from,w.to,false):'ยังไม่มีรอบเปิดจอง'}</b></span>${RD.length?`<span class="hrs"><span><b>${rdays.length}</b> วัน</span><span>ว่าง <b>${free}</b> Slot</span></span>`:''}<span class="hview"><span><span class="hm">คลิกเพื่อ</span>ดูรอบที่เปิดจอง</span>${ic('right',13)}</span></button>
    ${S.meId?`<button class="hc hmine ${isBrand()?'':'solo'}" style="--i:6" data-act="view" data-v="mine">${newAdds().length?`<span class="hbadge">${newAdds().length}</span>`:''}<div class="hq">${mine.length}</div><div><b>คิวของฉัน</b><p>สัปดาห์นี้ · ${fmtHM(mine.reduce((a,v)=>a+hrsOf(v),0))}</p></div>${(()=>{const hr2=new Date().getHours();const up=Object.entries(S.d.slots).filter(([k,v])=>v.who===S.meId&&COUNTED.concat(['pending']).includes(v.status)&&(v.date>TODAY||(v.date===TODAY&&(+(C().slots[parseSid(k).s]||'').slice(6,8)||24)>hr2))).map(([k,v])=>({k,v,p:parseSid(k)})).sort((x,y)=>(x.p.d+x.p.s).localeCompare(y.p.d+y.p.s));const n=up[0];
  return`<div class="hnext">${n?`<small>คิวถัดไป${up.length>1?` · ที่จะถึงอีก ${up.length} คิว`:''}</small><b>${n.p.d===TODAY?'วันนี้':fmtD(n.p.d)} · ${C().slots[n.p.s]} · ห้อง ${n.p.r}</b>${n.v.status==='pending'?'<em>รอยืนยัน</em>':''}`:`<small>คิวถัดไป</small><b>ยังไม่มีคิวที่จะถึง</b>`}</div><span class="htag tb hmtag"><span><span class="hm">คลิกเพื่อ</span>ดูคิวของฉัน</span>${ic('right',13)}</span>`})()}</button>`:''}
-   ${isBrand()?`<button class="hc hset" style="--i:7" data-act="view" data-v="set"><div class="hgear">${ic('settings',22)}</div><div><b>ตั้งค่าระบบ</b><p>ห้อง · วันไลฟ์ · สิทธิ์</p></div></button>`:''}
+   ${canSet()?`<button class="hc hset" style="--i:7" data-act="view" data-v="set"><div class="hgear">${ic('settings',22)}</div><div><b>ตั้งค่าระบบ</b><p>ห้อง · วันไลฟ์ · สิทธิ์</p></div></button>`:''}
   </div>
   </div>`}
 
@@ -4428,7 +4430,7 @@ function toggleActive(id,on){
     if(await write(all,`ระงับการใช้งาน ${M(id).name}${up.length&&$('#clearUp')?.checked?` และลบคิวล่วงหน้า ${up.length} Slot`:''}`)){closeM();toast(`ระงับการใช้งาน ${M(id).name} แล้ว`)}});
   $('#dlg').addEventListener('close',()=>render(),{once:true});
 }
-async function saveCfg(patch,log){await write([['set','config','main',{...C(),...patch}]],log,'set')}
+async function saveCfg(patch,log){if(!canSet()){toast('เฉพาะเจ้าของระบบเท่านั้นที่แก้ตั้งค่าได้',1);render();return false}await write([['set','config','main',{...C(),...patch}]],log,'set')}
 async function saveEmail(id,email){
   email=email.trim().toLowerCase();const old=Object.entries(S.d.access).find(([,a])=>a.memberId===id)?.[0];
   if(email===old)return;if(email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){toast('รูปแบบอีเมลไม่ถูกต้อง',1);render();return}
