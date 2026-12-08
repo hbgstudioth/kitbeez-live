@@ -608,6 +608,15 @@ em.old{position:absolute;top:-8px;left:50%;transform:translateX(-50%);font-style
 .chgsum{margin-top:14px;border-radius:14px;padding:10px 14px;background:#f4f6fa;color:var(--muted);font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;transition:all .3s}
 .chgsum.go{background:#f5f0ff;color:#4c1d95;display:block;animation:pop .35s var(--ease)}
 .cs-k{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.roompick button.swp{width:auto;min-width:80px;padding:0 12px;border-style:dashed;border-color:#c4b5fd;color:#6d28d9;background:#faf7ff}
+.roompick button.swp small{font-size:10.5px;font-weight:500;opacity:.85;white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.roompick button.swp:disabled{border-style:solid;color:#b8c2d3;background:#f1f4f9;border-color:#e4eaf3}
+#tfbody .roompick button.swp.on{border-style:solid;color:#fff}
+.cs-k .swk{background:#7c3aed!important;color:#fff!important}
+.cs-sw{margin-top:8px;display:flex;gap:6px;align-items:flex-start;font-size:12.5px;color:#5b21b6}
+.swcf{display:grid;gap:10px;margin-top:4px}
+.swrow{background:#f5f0ff;border-radius:14px;padding:10px 12px;display:grid;gap:8px;justify-items:start}
+.swrow .cs-r{width:100%}
 .cs-k span{display:inline-flex;gap:4px;align-items:center;background:var(--violet);color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
 .cs-r{display:flex;align-items:center;gap:10px}
 .cs-r>div{flex:1;background:#fff;border-radius:12px;padding:8px 10px;font-size:13px;color:var(--muted);line-height:1.35}
@@ -3839,6 +3848,33 @@ async function moveSlotTo(k,to,extra=[]){
   const ok=await write([['set','slots',nk,{...v,date:to.date,slot:to.slot,room:to.room,status:'ok',reason:null,moveTo:null,reqAt:null,reqId:null,at:Date.now(),approvedBy:myName(),approvedAt:Date.now()}],['del','slots',k],...extra],`เปลี่ยนเวลา ${M(v.who).name} ${fmtD(p.d)} ${C().slots[p.s]} ห้อง ${p.r} → ${fmtD(to.date)} ${C().slots[to.slot]} ห้อง ${to.room}`);
   if(ok)toast('เปลี่ยนเวลาแล้ว');return ok;
 }
+/* ---------- สลับคิวสองคน (แบรนด์เท่านั้น · มีผลทันที ไม่ต้องอนุมัติ) ---------- */
+const swapNm=x=>isTrial(x)?(x.guest||'ทดลองไลฟ์'):M(x.who).name;
+const swapClash=(who,d,s,skip)=>who!==TRIAL&&ROOMS().some(r=>{const x=slotOf(d,r,s);return x&&x.who===who&&!skip.includes(sid(d,r,s))});
+function swapConfirm(k,to){
+  if(!isBrand())return;
+  const a=S.d.slots[k],nk=sid(to.date,to.room,to.slot),b=S.d.slots[nk],pa=parseSid(k);if(!a||!b)return chgForm(k,true,to);
+  const row=(v,f,t)=>{const c=colOf(v.who);return`<div class="swrow"><span class="pill" style="background:${c.bg};color:${c.fg}">${esc(swapNm(v))}</span><div class="cs-r"><div><small>เดิม</small><b>${fmtD(f.d)}</b>${C().slots[f.s]} · ห้อง ${f.r}</div>${ic('arrow',18)}<div class="nw"><small>ใหม่</small><b>${fmtD(t.d)}</b>${C().slots[t.s]} · ห้อง ${t.r}</div></div></div>`};
+  const pb={d:to.date,s:to.slot,r:to.room};
+  modal(`<div class="mhead">${icb('swap','violet')}<div><h3>ยืนยันสลับคิว</h3><span class="muted">สลับทันที ไม่ต้องรออนุมัติ · บันทึกลงประวัติ</span></div></div>
+   <div class="swcf">${row(a,pa,pb)}${row(b,pb,pa)}</div>
+   <div class="mact"><button class="btn violet" data-d="swapgo">${ic('swap',16)}ยืนยันสลับคิว</button><button class="btn ghost" data-d="back">${ic('left',16)}ย้อนกลับ</button></div>`,
+  async d=>{if(d==='back')return chgForm(k,true,to);if(d==='swapgo'&&await swapSlots(k,nk))closeM()});
+}
+async function swapSlots(k,nk){
+  if(!isBrand()){toast('เฉพาะแบรนด์เท่านั้น',1);return false}
+  const a=S.d.slots[k],b=S.d.slots[nk];if(!a||!b||k===nk){toast('คิวมีการเปลี่ยนแปลง ลองใหม่อีกครั้ง',1);return false}
+  const pa=parseSid(k),pb=parseSid(nk);
+  if(b.status!=='ok'){toast(`คิวของ ${swapNm(b)} มีคำขอค้างอยู่ ตัดสินคำขอก่อน`,1);return false}
+  if(a.who===b.who){toast('เป็นคิวของคนเดียวกัน',1);return false}
+  if(swapClash(a.who,pb.d,pb.s,[k,nk])){toast(`${swapNm(a)} มีคิวอื่นเวลานั้นแล้ว`,1);return false}
+  if(swapClash(b.who,pa.d,pa.s,[k,nk])){toast(`${swapNm(b)} มีคิวอื่นเวลานั้นแล้ว`,1);return false}
+  const now=Date.now(),clr={status:'ok',reason:null,moveTo:null,reqAt:null,reqId:null,at:now,approvedBy:myName(),approvedAt:now};
+  const where=p=>`${fmtD(p.d)} ${C().slots[p.s]} ห้อง ${p.r}`;
+  const ok=await write([['set','slots',nk,{...a,date:pb.d,slot:pb.s,room:pb.r,...clr}],['set','slots',k,{...b,date:pa.d,slot:pa.s,room:pa.r,...clr}],...(a.status!=='ok'?reqOp(a,DEC('rejected','แบรนด์สลับคิวนี้แทน')):[])],
+    `สลับคิว ${swapNm(a)} (${where(pa)}) กับ ${swapNm(b)} (${where(pb)})`,'book');
+  if(ok)toast(`สลับคิว ${swapNm(a)} กับ ${swapNm(b)} แล้ว`);return ok;
+}
 const byline=v=>{if(!v)return'';const a=[];if(v.approvedBy)a.push(`${ic('shield',12)}ยืนยันโดย <b>${esc(v.approvedBy)}</b> · ${timeAgo(v.approvedAt)}`);else if(v.by&&v.by!=='import'&&v.by!==v.who)a.push(`${ic('tag',12)}ใส่ชื่อโดย <b>${esc(v.by)}</b>${v.at?' · '+timeAgo(v.at):''}`);return a.length?`<div class="byline">${a.join(' · ')}</div>`:''};
 
 function orphanCard(){
@@ -3906,38 +3942,48 @@ function addAdminDlg(){
 function chgKinds(f,t){const a=[];if(t.date!==f.date)a.push('วัน');if(t.slot!==f.slot)a.push('เวลา');if(t.room!==f.room)a.push('ห้อง');return a}
 const chgLabel=(f,t)=>{const k=chgKinds(f,t);return k.length?'เปลี่ยน'+k.join(' + '):'ไม่มีการเปลี่ยนแปลง'};
 const reqLabel=q=>q.type==='time'||q.type==='move'?'ขอ'+chgLabel({date:q.date,slot:q.slot,room:q.room},{date:q.toDate||q.date,slot:q.toSlot??q.slot,room:q.toRoom??q.room}):(RT[q.type]||RT.book).l;
-function chgForm(k,admin){
+function chgForm(k,admin,preset){
   const v=S.d.slots[k],p=parseSid(k),who=v.who,from={date:p.d,slot:p.s,room:p.r};
   const canTime=admin||can('requestTime'),canRoom=admin||can('requestMove')||can('requestTime');
-  let to={...from};
+  let to=preset?{...preset}:{...from};
   const dates=[...new Set([p.d,...[...Array(28)].map((_,i)=>add(TODAY,i))])].filter(d=>isOpen(d)&&C().slots.some((_,s)=>!isPast(d,s))&&(admin||d===p.d||canBookDate(d))).sort();
   const own=(d,r,s)=>sid(d,r,s)===k;
-  const roomOk=(d,s,r)=>!isClosed(d,r,s)&&(!slotOf(d,r,s)||own(d,r,s));
+  const freeOk=(d,s,r)=>!isClosed(d,r,s)&&(!slotOf(d,r,s)||own(d,r,s));
+  /* แบรนด์เท่านั้น: ช่องที่มีคนอื่นจองแล้ว = สลับคิวกันได้ทันที */
+  const swapW=(d,s,r)=>{if(!admin||own(d,r,s)||isClosed(d,r,s))return null;const x=slotOf(d,r,s);if(!x||x.who===who)return null;
+    if(x.status!=='ok')return{x,bad:'มีคำขอค้าง'};
+    if(swapClash(x.who,p.d,p.s,[k,sid(d,r,s)]))return{x,bad:'มีคิวเวลาเดิมแล้ว'};return{x}};
+  const roomOk=(d,s,r)=>freeOk(d,s,r)||!!(w=>w&&!w.bad)(swapW(d,s,r));
+  const swapOf=()=>to.slot!=null&&to.room!=null&&!freeOk(to.date,to.slot,to.room)?swapW(to.date,to.slot,to.room):null;
   const busySelf=(d,s)=>ROOMS().some(r=>{const x=slotOf(d,r,s);return x&&x.who===who&&!own(d,r,s)});
   const slotOk=(d,s)=>!isPast(d,s)&&!busySelf(d,s)&&ROOMS().some(r=>roomOk(d,s,r));
   const fix=()=>{if(to.slot!=null&&!slotOk(to.date,to.slot))to.slot=null;if(to.slot!=null&&to.room!=null&&!roomOk(to.date,to.slot,to.room))to.room=null;if(to.slot==null)to.room=null};
   const tag='<em class="old">เดิม</em>';
-  const draw=()=>{fix();const ready=to.slot!=null&&to.room!=null,kinds=ready?chgKinds(from,to):[];
+  const draw=()=>{fix();const ready=to.slot!=null&&to.room!=null,kinds=ready?chgKinds(from,to):[],sw=ready?swapOf():null;
+    setTimeout(()=>{const g=$('#chgGo');if(g&&admin)g.innerHTML=sw?`${ic('swap',16)}สลับคิว`:`${ic('save',16)}บันทึกการเปลี่ยน`},0);
     return`<div class="sec"><b>${ic('calendar',14)}วัน ${canTime?'':'<span class="muted">(เปลี่ยนวันไม่ได้)</span>'}</b><div class="dpick">${dates.map(d=>`<button data-d="d:${d}" class="${to.date===d?'on':''}" ${!canTime&&d!==p.d?'disabled':''}>${d===p.d?tag:''}<small>${DOW_S[dow(d)]}</small><b>${dnum(d)}</b><small>${MON_S[D(d).getUTCMonth()]}</small></button>`).join('')}</div></div>
-    <div class="sec"><b>${ic('clock',14)}เวลา ${canTime?'':'<span class="muted">(เปลี่ยนเวลาไม่ได้)</span>'}</b><div class="tpick">${C().slots.map((t,s)=>{const isOld=to.date===p.d&&s===p.s,fr=ROOMS().filter(r=>roomOk(to.date,s,r)).length,ok=slotOk(to.date,s)&&(canTime||isOld);
-      return`<button data-d="s:${s}" class="${to.slot===s?'on':''}" ${ok?'':'disabled'} style="animation-delay:${s*25}ms">${isOld?tag:''}<b>${t}</b><small>${isPast(to.date,s)?'เลยเวลาแล้ว':busySelf(to.date,s)?'มีคิวอื่นแล้ว':fr?(isOld?'ช่วงเวลาเดิม':`ว่าง ${fr} ห้อง`):'เต็ม'}</small></button>`}).join('')}</div></div>
-    <div class="sec"><b>${ic('door',14)}ห้อง</b>${to.slot==null?'<p class="muted" style="font-size:13px">เลือกเวลาก่อน</p>':`<div class="roompick">${ROOMS().map(r=>{const isOld=to.date===p.d&&to.slot===p.s&&r===p.r,ok=roomOk(to.date,to.slot,r)&&(canRoom||isOld);return`<button data-d="r:${r}" class="${to.room===r?'on':''}" ${ok?'':'disabled'}>${isOld?tag:''}${ic(ok?'door':'lock',16)}ห้อง ${r}</button>`}).join('')}</div>`}</div>
-    <div class="chgsum ${ready&&kinds.length?'go':''}">${ready&&kinds.length?`<div class="cs-k">${kinds.map(x=>`<span>${ic(x==='ห้อง'?'door':x==='เวลา'?'clock':'calendar',12)}เปลี่ยน${x}</span>`).join('')}</div>
-      <div class="cs-r"><div><small>เดิม</small><b>${fmtD(p.d)}</b>${C().slots[p.s]} · ห้อง ${p.r}</div>${ic('arrow',20)}<div class="nw"><small>ใหม่</small><b>${fmtD(to.date)}</b>${C().slots[to.slot]} · ห้อง ${to.room}</div></div>`
+    <div class="sec"><b>${ic('clock',14)}เวลา ${canTime?'':'<span class="muted">(เปลี่ยนเวลาไม่ได้)</span>'}</b><div class="tpick">${C().slots.map((t,s)=>{const isOld=to.date===p.d&&s===p.s,fr=ROOMS().filter(r=>roomOk(to.date,s,r)).length,ff=ROOMS().filter(r=>freeOk(to.date,s,r)).length,ok=slotOk(to.date,s)&&(canTime||isOld);
+      return`<button data-d="s:${s}" class="${to.slot===s?'on':''}" ${ok?'':'disabled'} style="animation-delay:${s*25}ms">${isOld?tag:''}<b>${t}</b><small>${isPast(to.date,s)?'เลยเวลาแล้ว':busySelf(to.date,s)?'มีคิวอื่นแล้ว':fr?(isOld?'ช่วงเวลาเดิม':ff?`ว่าง ${ff} ห้อง`:`สลับได้ ${fr} คิว`):'เต็ม'}</small></button>`}).join('')}</div></div>
+    <div class="sec"><b>${ic('door',14)}ห้อง</b>${to.slot==null?'<p class="muted" style="font-size:13px">เลือกเวลาก่อน</p>':`<div class="roompick">${ROOMS().map(r=>{const isOld=to.date===p.d&&to.slot===p.s&&r===p.r,ok=roomOk(to.date,to.slot,r)&&(canRoom||isOld),w=!freeOk(to.date,to.slot,r)?swapW(to.date,to.slot,r):null;
+      if(w)return`<button data-d="r:${r}" class="swp ${to.room===r?'on':''}" ${w.bad?'disabled':''} title="${w.bad?esc(w.bad):'สลับคิวกับ '+esc(swapNm(w.x))}">${ic(w.bad?'lock':'swap',15)}ห้อง ${r}<small>${w.bad?esc(w.bad):'สลับกับ '+esc(swapNm(w.x))}</small></button>`;
+      return`<button data-d="r:${r}" class="${to.room===r?'on':''}" ${ok?'':'disabled'}>${isOld?tag:''}${ic(ok?'door':'lock',16)}ห้อง ${r}</button>`}).join('')}</div>`}</div>
+    <div class="chgsum ${ready&&kinds.length?'go':''}">${ready&&kinds.length?`<div class="cs-k">${kinds.map(x=>`<span>${ic(x==='ห้อง'?'door':x==='เวลา'?'clock':'calendar',12)}เปลี่ยน${x}</span>`).join('')}${sw?`<span class="swk">${ic('swap',12)}สลับคิวกับ ${esc(swapNm(sw.x))}</span>`:''}</div>
+      <div class="cs-r"><div><small>เดิม</small><b>${fmtD(p.d)}</b>${C().slots[p.s]} · ห้อง ${p.r}</div>${ic('arrow',20)}<div class="nw"><small>ใหม่</small><b>${fmtD(to.date)}</b>${C().slots[to.slot]} · ห้อง ${to.room}</div></div>${sw?`<div class="cs-sw">${ic('info',13)}<span><b>${esc(swapNm(sw.x))}</b> จะย้ายมาที่ ${fmtD(p.d)} ${C().slots[p.s]} · ห้อง ${p.r} แทน</span></div>`:''}`
       :`${ic('info',15)}<span>${!ready?'เลือกเวลาและห้องให้ครบ':'ยังไม่ได้เปลี่ยนอะไร — แตะวัน เวลา หรือห้องที่ต้องการ'}</span>`}</div>`};
   modal(`<div class="mhead">${icb('swap','violet')}<div><h3>${admin?'เปลี่ยนคิว':'ขอเปลี่ยนคิว'}</h3><span class="muted">เปลี่ยน <b>ห้อง</b> · <b>เวลา</b> · <b>วัน</b> อย่างใดอย่างหนึ่ง หรือพร้อมกันได้${admin?'':' · แบรนด์จะเป็นผู้อนุมัติ'}</span></div></div>${miniTicket(k,v)}
    <div id="tfbody">${draw()}</div>
    ${admin?'':'<textarea id="why" rows="2" placeholder="เหตุผล (เช่น ติดเรียนช่วงเช้า / ไฟห้องเดิมเสีย)" style="margin-top:12px"></textarea>'}
-   <div class="mact"><button class="btn violet" data-d="send">${ic(admin?'save':'swap',16)}${admin?'บันทึกการเปลี่ยน':'ส่งคำขอเปลี่ยนคิว'}</button><button class="btn ghost" data-d="back">${ic('left',16)}ย้อนกลับ</button></div>`,
+   <div class="mact"><button class="btn violet" data-d="send" id="chgGo">${ic(admin?'save':'swap',16)}${admin?'บันทึกการเปลี่ยน':'ส่งคำขอเปลี่ยนคิว'}</button><button class="btn ghost" data-d="back">${ic('left',16)}ย้อนกลับ</button></div>`,
   async a=>{
     if(a==='back')return admin?adminDlg(k):ticketDlg(k);
     const re=()=>{$('#tfbody').innerHTML=draw()};
     if(a.startsWith('d:')){to.date=a.slice(2);return re()}
-    if(a.startsWith('s:')){to.slot=+a.slice(2);if(to.room==null||!roomOk(to.date,to.slot,to.room)){const fr=ROOMS().filter(r=>roomOk(to.date,to.slot,r));to.room=fr.includes(p.r)?p.r:(fr.length===1?fr[0]:null)}return re()}
+    if(a.startsWith('s:')){to.slot=+a.slice(2);if(to.room==null||!roomOk(to.date,to.slot,to.room)||!freeOk(to.date,to.slot,to.room)){const fr=ROOMS().filter(r=>freeOk(to.date,to.slot,r));to.room=fr.includes(p.r)?p.r:(fr.length===1?fr[0]:null)}return re()}
     if(a.startsWith('r:')){to.room=+a.slice(2);return re()}
     if(a==='send'){
       if(to.slot==null||to.room==null){toast('เลือกเวลาและห้องให้ครบก่อน',1);return}
       const kinds=chgKinds(from,to);if(!kinds.length){toast('ยังไม่ได้เปลี่ยนอะไร',1);return}
+      if(admin&&swapOf())return swapConfirm(k,{...to});
       if(admin){if(await moveSlotTo(k,{...to},v.status!=='ok'?reqOp(v,DEC('rejected','แบรนด์เปลี่ยนคิวนี้แทน')):[]))closeM();return}
       const roomOnly=to.date===p.d&&to.slot===p.s,reason=$('#why').value.trim()||chgLabel(from,to),id=rid(),lbl=chgLabel(from,to);
       const ops=roomOnly?[['patch','slots',k,{status:'movereq',moveTo:{room:to.room},reason,reqAt:Date.now(),reqId:id}],['set','requests',id,reqBase('move',k,{toRoom:to.room,reason})]]
