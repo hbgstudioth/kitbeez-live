@@ -3445,7 +3445,7 @@ function vHome(){const SL=C().slots,R=ROOMS(),ds=dayStats(TODAY),nx=homeNext(3);
     <div class="hmeta"><div>ลงแล้ว <b>${ds.f}/${ds.a}</b><br>${R.length} ห้อง · ${SL.length} รอบ</div><svg class="hring" viewBox="0 0 46 46"><circle class="tr" cx="23" cy="23" r="18"/><circle class="pr" cx="23" cy="23" r="18" style="--p:${ds.a?ds.f/ds.a:0}"/></svg></div></button>
    <div class="hc hlive" style="--i:2" aria-label="สถานะการไลฟ์ (แสดงผลอย่างเดียว)"><span class="hauto"><i></i>สถานะสด · อัปเดตอัตโนมัติ</span>${S.d.notes[TODAY]?.text?`<div class="hann"><span class="hannic">${ic('megaphone',15)}</span><span><small>ประกาศวันนี้</small>${esc(S.d.notes[TODAY].text)}</span></div>`:''}<div class="hlv1"><span class="hplay"></span><div class="hwave ${now.length?'':'idle'}">${wave}</div><div class="hlvt"><b>${now.length?`กำลังไลฟ์ ${now.length} ห้อง`:'ตอนนี้ไม่มีคนไลฟ์'}</b><small>${cs<0?'อยู่นอกช่วงเวลาไลฟ์':`รอบ ${SL[cs]} · วันนี้`}</small></div></div>
     ${(()=>{const row=(d,si,cur)=>`<div class="hrooms" style="--n:${R.length}">${R.map(r=>{const cl=isClosed(d,r,si),v=cl?null:slotOf(d,r,si),on=v&&COUNTED.includes(v.status);const tk=cur&&on?tkUrl(r):'',inner=`${tk?`<span class="htk">${ic('tiktok',11)}</span>`:'<i></i>'}<b>ห้อง ${r}</b><em>${on?esc(isTrial(v)?'ทดลองไลฟ์':M(v.who).name):cl?'ปิด':'ว่าง'}</em>`;
-      return tk?`<a class="hrm on tk" href="${esc(tk)}" target="_blank" rel="noopener" title="ดู TikTok LIVE ห้อง ${r}">${inner}</a>`:`<span class="hrm ${on?(cur?'on':'nx'):''} ${cl?'cl':''}">${inner}</span>`}).join('')}</div>`;
+      return tk?`<a class="hrm on tk" href="${esc(tk)}" target="_blank" rel="noopener" data-tkr="${r}" title="ดู TikTok LIVE ห้อง ${r}">${inner}</a>`:`<span class="hrm ${on?(cur?'on':'nx'):''} ${cl?'cl':''}">${inner}</span>`}).join('')}</div>`;
       let nd=TODAY,ns=cs<0?SL.findIndex(x=>+x.slice(0,2)>hr):cs+1;if(ns<0||ns>=SL.length){nd=add(TODAY,1);ns=0}
       return`${cs>=0?`<div class="hlrow"><span class="hlab cur">ตอนนี้ · ${SL[cs]}</span>${row(TODAY,cs,1)}</div>`:''}<div class="hlrow"><span class="hlab">รอบถัดไป · ${nd===TODAY?'':'พรุ่งนี้ '}${SL[ns]}</span>${row(nd,ns,0)}</div>`})()}</div>
    ${isBrand()||C().perms.seePay?`<button class="hc hhours" style="--i:3" data-act="view" data-v="pay">${(()=>{const W=Object.values(S.d.slots).filter(v=>v.date>=wk&&v.date<=add(wk,6)&&COUNTED.includes(v.status)&&(isBrand()||v.who===S.meId)),pp={};W.forEach(v=>{if(!isTrial(v))pp[v.who]=(pp[v.who]||0)+hrsOf(v)});const top=Object.entries(pp).sort((x,y)=>y[1]-x[1])[0];
@@ -4682,6 +4682,10 @@ document.addEventListener('submit',e=>{if(e.target.id==='loginForm'){e.preventDe
   S.store.login('email')}});
 document.addEventListener('input',e=>{if(e.target.id!=='lemail')return;S.lemail=e.target.value;const ok=okEmail(e.target.value),b=$('#lgo'),n=$('#lnote');
   if(b)b.disabled=!ok;if(n)n.textContent=ok?'':'กรอกอีเมลให้ถูกต้องก่อน แล้วกด “เข้าสู่ระบบ”';e.target.closest('.field')?.classList.toggle('bad',!!e.target.value&&!ok)});
+/* คอม: เปิด TikTok LIVE เป็นหน้าต่างลอยขนาดจอมือถือ · มือถือ: เปิดลิงก์ปกติ (เข้าแอป TikTok) */
+document.addEventListener('click',e=>{const a=e.target.closest('a[data-tkr]');if(!a||!matchMedia('(min-width:861px) and (pointer:fine)').matches)return;
+  const w=430,h=Math.min(860,screen.availHeight-60),n=+a.dataset.tkr,L=20+(n-1)*24,T=30+(n-1)*24;
+  const win=window.open(a.href,'kbz_tk_'+n,`popup=yes,width=${w},height=${h},left=${L},top=${T}`);if(win){e.preventDefault();win.focus()}});
 document.addEventListener('change',async e=>{const t=e.target;
   if(t.dataset.tiktok){const r=t.dataset.tiktok,raw=t.value.trim(),v=tkNorm(raw),o=tkNorm(C().tiktok?.[r]);if(raw&&!v){toast('รูปแบบไม่ถูกต้อง ใส่ @ชื่อบัญชี หรือลิงก์ TikTok',1);t.value=o;return}
     if(v===o){t.value=v;return}const tk={...(C().tiktok||{})};if(v)tk[r]=v;else delete tk[r];return saveCfg({tiktok:tk},`ตั้งบัญชี TikTok ห้อง ${r}: ${o||'ไม่มี'} → ${v||'ไม่มี'}`)}
