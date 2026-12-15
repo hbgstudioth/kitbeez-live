@@ -1476,7 +1476,15 @@ main.enter{animation:softIn .28s ease-out both}
 @media(max-width:860px){.rmtop{grid-template-columns:1fr 1fr}.rmt.wide{grid-column:1/-1}.rmx{grid-template-columns:44px repeat(var(--n),minmax(0,1fr));gap:4px;padding:6px}.rmx .dl{font-size:12px;padding-left:2px}.rmc{height:34px;font-size:0;gap:0}.rmc i{width:10px;height:10px}.rmx .rh{font-size:11px}.rmcr{flex-wrap:wrap}.rmcr .btn{width:100%}}
 
 /* ===== ห้องที่ปิดเฉพาะวัน (ดีไซน์ใหม่) ===== */
-.clcard{margin-top:16px}.cltop{grid-template-columns:1fr 1fr 1.4fr!important}
+.clcard{margin-top:16px}
+.clruns{display:grid;gap:6px}.clrun{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.7);border:1px solid rgba(255,215,218,.9);border-radius:14px;padding:8px 10px}
+.clrun .crm{display:inline-flex;align-items:center;gap:5px;background:#fde2e4;color:#b42318;font-weight:700;font-size:12.5px;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.clrun .grow{flex:1;min-width:0}.clrun .grow b{display:block;color:#7a1d2b;font-size:14px}.clrun .grow small{color:var(--muted);font-size:12px}
+.rehit{margin-top:12px;border-radius:14px;padding:10px 12px;background:#fff1f2;border:1px solid #fecdd3;font-size:13px;color:#9f1239}.rehit.bad{background:#fff7ed;border-color:#fed7aa;color:#9a3412}
+.rer{display:flex;align-items:center;gap:10px}.rer>div{flex:1;background:#fff;border-radius:12px;padding:8px 10px;color:var(--muted);font-size:12px}.rer>div b{display:block;color:var(--navy);font-size:14px}.rer>div.nw{box-shadow:0 0 0 2px #e11d48}.rer>div.nw b{color:#be123c}
+.rek{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.rek span{display:inline-flex;gap:4px;align-items:center;border-radius:999px;padding:2px 10px;font-weight:600;font-size:12px;background:#f1f5f9;color:#475569}.rek .ad{background:#e11d48;color:#fff}.rek .dl{background:#dcfce7;color:#15803d}
+.rew{margin-top:8px;display:flex;gap:6px;align-items:flex-start;color:#9a3412}
+@media(max-width:860px){.clrun{flex-wrap:wrap}.clrun .btn{width:100%}}.cltop{grid-template-columns:1fr 1fr 1.4fr!important}
 .rmt b.big{font-size:22px;color:var(--navy);display:flex;align-items:baseline;gap:5px;font-variant-numeric:tabular-nums}.rmt b.big small{font-size:12px;color:var(--muted);font-weight:500}.rmt b.big.sm{font-size:17px}
 .clheat{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px;background:#f7f9fd;border:1px solid var(--line);border-radius:14px;padding:8px}
 .hc{display:flex;flex-direction:column;align-items:center;gap:0;border:1px solid transparent;border-radius:10px;padding:6px 2px;font:inherit;cursor:pointer;transition:transform .15s,border-color .15s}
@@ -4147,11 +4155,46 @@ function closuresDlg(only){const [up,byDay]=closuresByDay(),all=Object.keys(byDa
   modal(`<i class="crdw" hidden></i><div class="mhead"><span class="cllk">${ic('lock',20)}</span><div><h3>${only?`ห้องที่ปิด · ${fmtD(only)}`:'ห้องที่ปิดเฉพาะวัน (ที่จะถึง)'}</h3><span class="muted">${only?`ปิด ${byDay[only].length} ช่อง · แตะช่องแดงเพื่อเปิดคืน`:`ปิดอยู่ ${up.length} ช่อง · ${all.length} วัน · แตะช่องแดงเพื่อเปิดคืน`}</span></div></div>
    <div class="cllist">${days.map(d=>{const l=byDay[d],rs=[...new Set(l.map(([,c])=>c.reason).filter(Boolean))];return`<div class="clday2"><div class="cldh"><span class="cdt"><small>${DOW_S[dow(d)]}</small><b>${dnum(d)}</b></span><div class="grow"><b>${fmtD(d)}</b><small>ปิด ${l.length}/${C().slots.length*ROOMS().length} ช่อง${rs.length?` · ${rs.map(esc).join(', ')}`:''}</small></div><button class="btn sm ghost" data-d="od:${d}">${ic('door',13)}เปิดทั้งวัน</button></div>${clGrid(d,l)}</div>`}).join('')||'<p class="muted">ยังไม่มีการปิดห้องเฉพาะวัน</p>'}</div>
    <div class="mact">${only&&all.length>1?`<button class="btn" data-d="all">${ic('eye',14)}ดูทั้งหมด ${all.length} วัน</button>`:''}<button class="btn ghost" data-d="close">ปิด</button></div>`,a=>{if(a==='all')return closuresDlg();if(a.startsWith('ro:'))return reopenDlg([a.slice(3)],re);if(a.startsWith('od:'))return reopenDlg(Object.keys(S.d.closures||{}).filter(k=>k.startsWith(a.slice(3)+'_')).sort(),re);closeM()})}
+/* ---------- ช่วงปิดห้อง: รวมวันที่ปิดต่อเนื่องของห้องเดียวกัน (รอบเวลา + เหตุผลเดียวกัน) เพื่อแก้ / ขยายช่วงวันที่ ---------- */
+function closureRuns(){const [up]=closuresByDay(),by={};
+  up.forEach(([k,c])=>{((by[c.room]??={})[c.date]??=[]).push(c)});
+  const runs=[];Object.keys(by).map(Number).sort((a,b)=>a-b).forEach(r=>{let cur=null;
+    Object.keys(by[r]).sort().forEach(d=>{const L=by[r][d],sl=L.map(c=>c.slot).sort((a,b)=>a-b),why=(L.find(c=>c.reason)?.reason)||'',sig=sl.join(',')+'|'+why;
+      let gap=false;if(cur){for(let x=add(cur.to,1);x<d;x=add(x,1))if(isOpen(x)){gap=true;break}}
+      if(cur&&!gap&&cur.sig===sig){cur.to=d;cur.days.push(d)}else{cur={room:r,from:d,to:d,days:[d],slots:sl,why,sig};runs.push(cur)}})});
+  return runs}
+const runLabel=g=>`ห้อง ${g.room} · ${g.from===g.to?fmtD(g.from):fmtRange(g.from,g.to,false)}`;
+const runSlots=g=>g.slots.length===C().slots.length?'ทั้งวัน':g.slots.map(i=>C().slots[i].split('–')[0]).join(', ');
+function runEditDlg(i){const g=closureRuns()[i];if(!g)return;let f=g.from,t=g.to;
+  const plan=()=>{const want=new Set();if(f&&t&&f<=t)for(let x=f<TODAY?TODAY:f;x<=t;x=add(x,1))if(isOpen(x))g.slots.forEach(sl=>{if(!isClosedWeekly(x,g.room,sl))want.add(sid(x,g.room,sl))});
+    const have=new Set(g.days.flatMap(d=>g.slots.map(sl=>sid(d,g.room,sl))).filter(k=>S.d.closures?.[k]));
+    return{want,add:[...want].filter(k=>!have.has(k)&&!S.d.closures?.[k]),del:[...have].filter(k=>{const d=parseSid(k).d;return d<f||d>t})}};
+  const body=()=>{const P=plan(),bad=!f||!t||f>t,bk=P.add.filter(k=>S.d.slots[k]).length;return`
+   <div class="sec"><b>${ic('calendar',14)}ช่วงวันที่ปิด</b><div class="rqdates"><input type="date" class="inp" id="re_f" min="${TODAY}" value="${f}"><span>ถึง</span><input type="date" class="inp" id="re_t" min="${TODAY}" value="${t}"></div>
+    <div class="crch" style="margin-top:8px"><button data-d="x:7" class="ghost">${ic('plus',13)}ขยาย 7 วัน</button><button data-d="x:14" class="ghost">${ic('plus',13)}ขยาย 14 วัน</button><button data-d="x:m" class="ghost">ถึงสิ้นเดือน</button><button data-d="x:r" class="ghost">${ic('undo',13)}ค่าเดิม</button></div></div>
+   <div class="rehit ${bad?'bad':''}">${bad?`${ic('alert',13)} วันเริ่มต้องไม่หลังวันสุดท้าย`:
+    `<div class="rer"><div><small>เดิม</small><b>${g.from===g.to?fmtD(g.from):fmtRange(g.from,g.to)}</b></div>${ic('arrow',18)}<div class="nw"><small>ใหม่</small><b>${f===t?fmtD(f):fmtRange(f,t)}</b></div></div>
+     <div class="rek">${P.add.length?`<span class="ad">${ic('lock',12)}ปิดเพิ่ม ${P.add.length} ช่อง</span>`:''}${P.del.length?`<span class="dl">${ic('door',12)}เปิดคืน ${P.del.length} ช่อง</span>`:''}${!P.add.length&&!P.del.length?`<span>${ic('info',12)}ยังไม่ได้เปลี่ยนช่วงวันที่</span>`:''}</div>
+     ${bk?`<div class="rew">${ic('alert',13)} ช่วงที่ปิดเพิ่มมีคิวที่จองไว้แล้ว ${bk} ช่อง (คิวเดิมยังอยู่ ตรวจสอบในตารางด้วย)</div>`:''}`}</div>`};
+  modal(`<i class="crdw" hidden></i><div class="mhead"><span class="cllk">${ic('calendar',20)}</span><div><h3>แก้ช่วงวันที่ปิด · ห้อง ${g.room}</h3><span class="muted">${runSlots(g)}${g.why?' · '+esc(g.why):''} · ขยายหรือย่นช่วงได้ ใช้รอบเวลาและเหตุผลเดิม</span></div></div><div id="rebody">${body()}</div>
+   <div class="mact"><button class="btn bad" data-d="save">${ic('save',16)}บันทึกช่วงใหม่</button><button class="btn ghost" data-d="back">${ic('left',16)}ย้อนกลับ</button></div>`,
+  async a=>{const re=()=>{$('#rebody').innerHTML=body();bind()};
+    if(a==='back'||a==='close')return closeM();
+    if(a==='x:r'){f=g.from;t=g.to;return re()}
+    if(a==='x:m'){const d=D(t);t=isoOf(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)));return re()}
+    if(a.startsWith('x:')){t=add(t,+a.slice(2));return re()}
+    if(a==='save'){if(!f||!t||f>t)return toast('ช่วงวันที่ไม่ถูกต้อง',1);const P=plan();if(!P.add.length&&!P.del.length)return toast('ยังไม่ได้เปลี่ยนช่วงวันที่',1);
+      const now=Date.now(),me=myName(),ops=[...P.add.map(k=>{const p=parseSid(k);return['set','closures',k,{date:p.d,room:p.r,slot:p.s,reason:g.why,by:me,at:now}]}),...P.del.map(k=>['del','closures',k])];
+      if(await write(ops,`แก้ช่วงปิดห้อง ${g.room}: ${g.from===g.to?fmtD(g.from):fmtD(g.from)+' – '+fmtD(g.to)} → ${f===t?fmtD(f):fmtD(f)+' – '+fmtD(t)} (ปิดเพิ่ม ${P.add.length} · เปิดคืน ${P.del.length} ช่อง)${g.why?' · '+g.why:''}`,'set')){closeM();toast('บันทึกช่วงวันที่ใหม่แล้ว')}}});
+  const bind=()=>['re_f','re_t'].forEach(id=>{const el=$('#'+id);if(el)el.onchange=()=>{f=$('#re_f').value||f;t=$('#re_t').value||t;$('#rebody').innerHTML=body();bind()}});bind();
+}
 function closuresCard(){const [up,byDay]=closuresByDay(),days=Object.keys(byDay),tot=C().slots.length*ROOMS().length;
   return`<div class="card clcard"><div class="clhd"><h3 style="margin:0"><span class="cllk">${ic('lock',20)}</span>ห้องที่ปิดเฉพาะวัน (ที่จะถึง)</h3>${days.length?`<button class="btn sm clall" data-act="closuresAll">${ic('eye',15)}ดูทั้งหมด / เปิดคืน</button>`:''}</div>
    ${days.length?`<div class="rmtop cltop"><div class="rmt"><span class="lb">${ic('lock',14)}ปิดอยู่</span><b class="big">${up.length}<small>ช่อง</small></b></div><div class="rmt"><span class="lb">${ic('calendar',14)}จำนวนวัน</span><b class="big">${days.length}<small>วัน</small></b></div><div class="rmt"><span class="lb">${ic('calweek',14)}ช่วงวันที่</span><b class="big sm">${fmtRange(days[0],days[days.length-1],false)}</b></div></div>
    <div class="rmsh"><div><b>วันที่มีห้องปิด</b><small>สีเข้ม = ปิดหลายช่อง · แตะวันเพื่อดูและเปิดคืนเฉพาะวันนั้น</small></div></div>
-   <div class="clheat ${S._clMore?'open':''}">${(S._clMore?days:days.slice(0,14)).map(d=>{const n=byDay[d].length,lv=n>=tot?4:n/tot>.5?3:n/tot>.2?2:1;return`<button class="hc l${lv}" data-act="closureDay" data-d="${d}" title="${fmtD(d)} · ปิด ${n} ช่อง"><small>${DOW_S[dow(d)]}</small><b>${dnum(d)}</b><em>${n===tot?'ทั้งวัน':n+' ช่อง'}</em></button>`}).join('')}${days.length>14?`<button class="hc more" data-act="clMore">${S._clMore?`${ic('left',14)}<em>ย่อ</em>`:`<b>+${days.length-14}</b><em>วัน</em>`}</button>`:''}</div>`
+   <div class="clheat ${S._clMore?'open':''}">${(S._clMore?days:days.slice(0,14)).map(d=>{const n=byDay[d].length,lv=n>=tot?4:n/tot>.5?3:n/tot>.2?2:1;return`<button class="hc l${lv}" data-act="closureDay" data-d="${d}" title="${fmtD(d)} · ปิด ${n} ช่อง"><small>${DOW_S[dow(d)]}</small><b>${dnum(d)}</b><em>${n===tot?'ทั้งวัน':n+' ช่อง'}</em></button>`}).join('')}${days.length>14?`<button class="hc more" data-act="clMore">${S._clMore?`${ic('left',14)}<em>ย่อ</em>`:`<b>+${days.length-14}</b><em>วัน</em>`}</button>`:''}</div>
+   <div class="rmsh"><div><b>ช่วงที่ปิดอยู่</b><small>แตะ “แก้ช่วงวันที่” เพื่อขยายเวลาปิด หรือเปลี่ยนวันเริ่ม / วันสุดท้าย</small></div></div>
+   <div class="clruns">${closureRuns().map((g,i)=>`<div class="clrun"><span class="crm">${ic('lock',13)}ห้อง ${g.room}</span><div class="grow"><b>${g.from===g.to?fmtD(g.from):fmtRange(g.from,g.to)}</b><small>${g.days.length} วัน · ${runSlots(g)}${g.why?' · '+esc(g.why):''}</small></div><button class="btn sm" data-act="runEdit" data-i="${i}">${ic('calendar',13)}แก้ช่วงวันที่</button></div>`).join('')}</div>`
    :`<p class="muted" style="font-size:13px;margin:8px 0 0">ยังไม่มีการปิดห้องเฉพาะวัน · เพิ่มได้ที่ “ปิดห้องตามวันที่” ในการ์ดวันไลฟ์และห้อง</p>`}</div>`;
 }
 /* ---------- จัดลำดับรายชื่อ ---------- */
@@ -4561,6 +4604,7 @@ const acts={
   closuresAll:()=>closuresDlg(),
   closureDay:b=>closuresDlg(b.dataset.d),
   clMore:()=>{S._clMore=!S._clMore;render()},
+  runEdit:b=>runEditDlg(+b.dataset.i),
   cfgEdit:b=>cfgEditDlg(b.dataset.k),
   permStep:b=>{const o=C().perms.cancelBeforeH||0,v=Math.max(0,o+ +b.dataset.n);if(v===o)return;saveCfg({perms:{...C().perms,cancelBeforeH:v}},`ตั้งยกเลิกล่วงหน้า: ${o} → ${v} ชม.`)},
   mFilt:b=>{S.mFilt=b.dataset.f;render()},
