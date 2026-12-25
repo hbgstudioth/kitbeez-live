@@ -1558,7 +1558,13 @@ main.enter{animation:softIn .28s ease-out both}
 .rqs.from{opacity:.75}.rqs.from .ti b{text-decoration:line-through;text-decoration-color:#94a3b8}
 .rqs.to{border-color:var(--tc);background:#fff;box-shadow:0 0 0 3px var(--tb)}
 .rqar{color:var(--tc);display:inline-flex}
-.rqwhy{flex:1;min-width:180px;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--navy);background:#f8fafc;border-radius:10px;padding:10px 12px}.rqwhy svg{color:var(--muted);flex:none}
+.rqwhy{display:flex;align-items:flex-start;gap:9px;font-size:14.5px;color:var(--navy);background:#f8fafc;border:1px solid var(--line);border-left:4px solid #94a3b8;border-radius:12px;padding:9px 12px;margin-top:10px;line-height:1.5;word-break:break-word}.rqwhy svg{color:var(--muted);flex:none;margin-top:3px}.rqwhy small{display:block;font-size:11.5px;font-weight:600;color:var(--muted)}.rqwhy span{font-weight:600}
+.rq2.t-cancel .rqwhy{border-left-color:#ef4444;background:#fff5f5}.rq2.t-move .rqwhy{border-left-color:#7c3aed;background:#faf7ff}.rq2.t-time .rqwhy{border-left-color:#0891b2;background:#f0fbfd}.rq2.t-book .rqwhy{border-left-color:#2563eb;background:#f5f8ff}
+.rqtf{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}.rqtf .lb{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px;color:var(--navy)}
+.rqtch{display:flex;gap:6px;flex-wrap:wrap}.rqtch button{display:inline-flex;align-items:center;gap:5px;border:1.5px solid var(--line);background:#fff;color:var(--navy);border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s}
+.rqtch button em{font-style:normal;font-size:11.5px;background:#eef2f8;color:var(--muted);border-radius:999px;padding:0 7px;line-height:18px}
+.rqtch button:disabled{opacity:.45;cursor:default}.rqtch button.on{background:var(--navy);border-color:var(--navy);color:#fff}.rqtch button.on em{background:rgba(255,255,255,.25);color:#fff}
+.rqtch button.t-cancel.on{background:#dc2626;border-color:#dc2626}.rqtch button.t-book.on{background:#2563eb;border-color:#2563eb}.rqtch button.t-move.on{background:#7c3aed;border-color:#7c3aed}.rqtch button.t-time.on{background:#0891b2;border-color:#0891b2}
 .rqnote{display:flex;align-items:center;gap:6px;font-size:13px;color:#9a6200;background:#fff8e6;border-radius:9px;padding:7px 10px;margin-top:8px}
 .rq2f{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:12.5px;color:var(--muted)}.rq2f span{display:inline-flex;align-items:center;gap:4px}.rq2f i{width:18px;height:1.5px;background:#d5deea}
 .rq2f .e-ok{color:#15803d}.rq2f .e-bad{color:#b42318}.rq2f .e-wait{color:#b45309}.rq2f b{color:var(--navy)}
@@ -3671,7 +3677,7 @@ function reqCard(id,q,brand,i){
   return`<div class="rq rq2 t-${q.type||'book'} s-${q.status} ${isNew?'new':''}" style="--i:${i}">
    <div class="rq2h"><span class="tchip">${ic(t.i,14)}${t.l}</span>${brand?nameChip(q.who):''}<span class="spill">${ic(s.i,14)}${s.l}</span></div>
    <div class="rq2b">${rqSlot(q.date,q.slot,q.room,chg?'from':'')}${chg?`<span class="rqar">${ic('right',18)}</span>${to}`:''}
-    ${q.reason?`<div class="rqwhy">${ic('msg',14)}<span>${esc(q.reason)}</span></div>`:''}</div>
+    </div>${q.reason?`<div class="rqwhy">${ic('msg',15)}<div><small>เหตุผล</small><span>${esc(q.reason)}</span></div></div>`:''}
    ${q.note?`<div class="rqnote">${ic('tag',13)}แบรนด์: ${esc(q.note)}</div>`:''}
    <div class="rq2f"><span>${ic('arrow',12)}ส่ง ${rqTime(q.createdAt)}</span><i></i><span class="e-${end[0]}">${ic(end[0]==='ok'?'checkc':end[0]==='bad'?'x':end[0]==='wd'?'history':'hour',12)}${end[1]}${end[2]?' '+rqTime(end[2]):''}${end[3]?` · โดย <b>${esc(end[3])}</b>`:''}</span></div>
    ${!brand&&q.status==='pending'?`<div class="mact" style="justify-content:flex-end;margin-top:10px"><button class="btn sm" data-act="withdrawReq" data-id="${id}">${ic('history',14)}ถอนคำขอนี้</button></div>`:''}
@@ -3685,6 +3691,12 @@ function rqRange(){const f=S.rqF||{};const ws=monday(TODAY);
   if(f.mode==='month'){const[y,m]=TODAY.split('-').map(Number);return[`${TODAY.slice(0,7)}-01`,isoOf(new Date(Date.UTC(y,m,0)))]}
   if(f.mode==='custom'&&(f.from||f.to)){const a=f.from||f.to,b=f.to||f.from;return a<=b?[a,b]:[b,a]}return null}
 const rqPass=(date,who)=>{const r=rqRange(),w=S.rqF?.who;return(!r||(date>=r[0]&&date<=r[1]))&&(!w||who===w)};
+/* ตัวกรองตามประเภทคำขอ (ประวัติ / คำขอที่ถูกยกเลิก) */
+const RQT=[['all','ทั้งหมด','list'],['book','ขอลงคิว','ticket'],['cancel','ขอยกเลิก','undo'],['move','ขอย้ายห้อง','swap'],['time','ขอเปลี่ยนเวลา / วัน','clock']];
+const rqType=q=>RT[q.type]?q.type:'book';
+const rqTypePass=q=>!S.reqType||S.reqType==='all'||rqType(q)===S.reqType;
+function rqTypeBar(list){const cnt={all:list.length};list.forEach(([,q])=>{const t=rqType(q);cnt[t]=(cnt[t]||0)+1});const cur=S.reqType||'all';
+  return`<div class="card rqtf"><span class="lb">${ic('filter',15)}ประเภทคำขอ</span><div class="rqtch">${RQT.map(([k,l,i])=>`<button class="t-${k} ${cur===k?'on':''}" data-act="reqType" data-t="${k}" ${k!=='all'&&!cnt[k]?'disabled':''}>${ic(i,14)}${l}<em>${cnt[k]||0}</em></button>`).join('')}</div></div>`}
 function rqFilterBar(n){
   const f=S.rqF||{},r=rqRange(),w=f.who&&S.d.members[f.who]?f.who:null,mode=f.mode||'all';
   return`<div class="card rqf"><div class="rqfrow"><span class="lb">${ic('calendar',15)}วันไลฟ์</span><div class="seg sm">${[['all','ทั้งหมด'],['today','วันนี้'],['week','สัปดาห์นี้'],['nweek','สัปดาห์หน้า'],['month','เดือนนี้'],['nmonth','เดือนหน้า'],['custom','เลือกวัน']].map(([k,l])=>`<button class="${mode===k?'on':''}" data-act="rqMode" data-m="${k}">${l}</button>`).join('')}</div>
@@ -3703,7 +3715,7 @@ function vReq(){
   const wd=rq.filter(([,q])=>q.status==='withdrawn'),un=wd.filter(([,q])=>!q.ack).length;
   let h=pageHd('inbox','คำขอจาก Live Streamer','อนุมัติคำขอ · ดูคำขอที่ถูกยกเลิก · ประวัติย้อนหลัง')+
   `<div class="hdact" style="margin-bottom:14px"><div class="seg"><button class="${tab==='pending'?'on':''}" data-act="reqTab" data-t="pending">${ic('hour',14)}รออนุมัติ${all.length?`<em>${all.length}</em>`:''}</button><button class="${tab==='withdrawn'?'on':''}" data-act="reqTab" data-t="withdrawn">${ic('history',14)}<span><span class="hm">คำขอที่</span>ถูกยกเลิก</span>${un?`<em>${un}</em>`:''}</button><button class="${tab==='history'?'on':''}" data-act="reqTab" data-t="history">${ic('list',14)}<span>ประวัติ<span class="hm">คำขอ</span>ทั้งหมด</span><b>${rq.length}</b></button></div></div>`;
-  h+=rqFilterBar(tab==='pending'?all.length:tab==='withdrawn'?wd.length:rq.filter(([,q])=>!S.reqBy||q.decidedBy===S.reqBy||q.ackBy===S.reqBy).length);
+  h+=rqFilterBar(tab==='pending'?all.length:tab==='withdrawn'?wd.filter(([,q])=>rqTypePass(q)).length:rq.filter(([,q])=>(!S.reqBy||q.decidedBy===S.reqBy||q.ackBy===S.reqBy)&&rqTypePass(q)).length);
   if(tab==='pending'){
     const AQ=actQ().filter(([k,v])=>rqPass(parseSid(k).d,v.who));
     if(AQ.length)h+=`<div class="card shcard" style="margin-bottom:14px"><h3 style="margin:0 0 4px">${icb('hour','warn')}ชั่วโมงไลฟ์จริง รอแอดมินดำเนินการ (${AQ.length})</h3><p class="muted" style="margin:0 0 10px;font-size:13px">Live Streamer แจ้งไลฟ์ไม่ครบ หรือขอแก้ไข · แตะเพื่อรับทราบ / อนุมัติ / แก้ไข</p>
@@ -3714,10 +3726,10 @@ function vReq(){
     return h+(all.length?sec('pending','คำขอจองใหม่','hour','warn')+sec('cancelreq','คำขอยกเลิกคิว','undo','bad')+sec('movereq','คำขอย้ายห้อง (เวลาเดิม)','swap','violet')+sec('timereq','คำขอเปลี่ยนเวลา / วัน (+ ห้อง)','clock','teal'):(rqRange()||S.rqF?.who?`<div class="card empty">${icb('filter','',30)}<b>ไม่พบคำขอรออนุมัติตามตัวกรอง</b>ลองเปลี่ยนช่วงวันหรือเลือก “ทุกคน”</div>`:`<div class="card empty">${icb('checkc','ok',30)}<b>ไม่มีรายการค้าง</b>ทุกคำขอได้รับการจัดการแล้ว</div>`));
   }
   if(tab==='withdrawn')return h+`<div class="card" style="margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">${icb('info')}<div style="flex:1;min-width:200px"><b>คำขอที่ Live Streamer ถอนเอง ก่อนแบรนด์ตัดสิน</b><div class="muted" style="font-size:13px">ระบบบันทึกไว้ให้แบรนด์รับทราบ · รายการที่ยังไม่รับทราบมีป้าย “ใหม่”</div></div>${un?`<button class="btn primary sm" data-act="ackAll">${ic('check',14)}รับทราบทั้งหมด (${un})</button>`:''}</div>`+
-    (wd.map(([id,q],i)=>reqCard(id,q,true,i)).join('')||`<div class="card empty">${icb('history','',30)}<b>ยังไม่มีคำขอที่ถูกยกเลิก</b></div>`);
-  const by=[...new Set(rq.map(([,q])=>q.decidedBy).filter(Boolean))].sort(),fl=rq.filter(([,q])=>!S.reqBy||q.decidedBy===S.reqBy||q.ackBy===S.reqBy);
+    rqTypeBar(wd)+(wd.filter(([,q])=>rqTypePass(q)).map(([id,q],i)=>reqCard(id,q,true,i)).join('')||`<div class="card empty">${icb('history','',30)}<b>${wd.length?'ไม่พบคำขอประเภทนี้':'ยังไม่มีคำขอที่ถูกยกเลิก'}</b></div>`);
+  const by=[...new Set(rq.map(([,q])=>q.decidedBy).filter(Boolean))].sort(),fl0=rq.filter(([,q])=>!S.reqBy||q.decidedBy===S.reqBy||q.ackBy===S.reqBy),fl=fl0.filter(([,q])=>rqTypePass(q));
   h+=`<div class="card" style="margin-bottom:14px"><div class="ftr" style="margin:0 0 8px">${ic('filter',14)}<b style="font-size:13px;color:var(--navy)">ผู้ดำเนินการ</b><select data-reqby="1"><option value="">ทุกคน</option>${by.map(b=>`<option ${S.reqBy===b?'selected':''}>${esc(b)}</option>`).join('')}</select></div><div class="adstat">${by.map(b=>{const n=rq.filter(([,q])=>q.decidedBy===b);return`<span>${ic('tag',12)}<b>${esc(b)}</b> อนุมัติ ${n.filter(([,q])=>q.status==='approved').length} · ไม่อนุมัติ ${n.filter(([,q])=>q.status==='rejected').length}</span>`}).join('')||'<span class="muted">ยังไม่มีการอนุมัติ</span>'}</div></div>`;
-  return h+(fl.slice(0,150).map(([id,q],i)=>reqCard(id,q,true,i)).join('')||`<div class="card empty">${icb('list','',30)}<b>ยังไม่มีประวัติคำขอ</b></div>`);
+  return h+rqTypeBar(fl0)+(fl.slice(0,150).map(([id,q],i)=>reqCard(id,q,true,i)).join('')||`<div class="card empty">${icb('list','',30)}<b>${fl0.length?'ไม่พบคำขอประเภทนี้':'ยังไม่มีประวัติคำขอ'}</b></div>`);
 }
 function vTrack(){
   const f=S.trackF||'all',mine=Object.entries(S.d.requests||{}).filter(([,q])=>q.who===S.meId).sort(([,a],[,b])=>b.createdAt-a.createdAt);
@@ -4574,6 +4586,7 @@ const acts={
   loginType:b=>{S.loginType=b.dataset.t;render()},
   pickName:()=>namePickDlg(),
   reqTab:b=>{S.reqTab=b.dataset.t;render()},
+  reqType:b=>{S.reqType=b.dataset.t==='all'?null:b.dataset.t;render()},
   trackF:b=>{S.trackF=b.dataset.f;render()},
   withdrawReq:async b=>{const id=b.dataset.id,q=S.d.requests[id],v=S.d.slots[q?.slotKey];
     if(!q||q.status!=='pending')return;
